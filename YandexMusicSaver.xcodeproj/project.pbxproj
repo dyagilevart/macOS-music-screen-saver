@@ -10,6 +10,7 @@
 		A10000000000000000000021 /* ArtworkSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* ArtworkSource.swift */; };
 		A10000000000000000000022 /* ConfigureSheetController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* ConfigureSheetController.swift */; };
 		A10000000000000000000023 /* YandexMusicSaverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* YandexMusicSaverView.swift */; };
+		A10000000000000000000024 /* Gzip.c in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000015 /* Gzip.c */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -18,6 +19,7 @@
 		A10000000000000000000012 /* ConfigureSheetController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigureSheetController.swift; sourceTree = "<group>"; };
 		A10000000000000000000013 /* YandexMusicSaverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YandexMusicSaverView.swift; sourceTree = "<group>"; };
 		A10000000000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000015 /* Gzip.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Gzip.c; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -54,6 +56,7 @@
 				A10000000000000000000012 /* ConfigureSheetController.swift */,
 				A10000000000000000000013 /* YandexMusicSaverView.swift */,
 				A10000000000000000000014 /* Info.plist */,
+				A10000000000000000000015 /* Gzip.c */,
 			);
 			path = YandexMusicSaver;
 			sourceTree = "<group>";
@@ -152,6 +155,7 @@
 				A10000000000000000000021 /* ArtworkSource.swift in Sources */,
 				A10000000000000000000022 /* ConfigureSheetController.swift in Sources */,
 				A10000000000000000000023 /* YandexMusicSaverView.swift in Sources */,
+				A10000000000000000000024 /* Gzip.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -221,6 +225,7 @@
 					ScreenSaver,
 					"-framework",
 					ImageIO,
+					"-lz",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.denis.yandex-music-screensaver;
 				PRODUCT_MODULE_NAME = YandexMusicSaver;
@@ -260,6 +265,7 @@
 					ScreenSaver,
 					"-framework",
 					ImageIO,
+					"-lz",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.denis.yandex-music-screensaver;
 				PRODUCT_MODULE_NAME = YandexMusicSaver;

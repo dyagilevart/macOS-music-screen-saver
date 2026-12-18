@@ -258,7 +258,7 @@ public final class YandexMusicSaverView: ScreenSaverView {
     }
 
     private func drawEmptyState() {
-        let text = "Обложки не найдены.\nВыберите папку с изображениями в параметрах заставки."
+        let text = "В Любимом нет обложек.\nОткройте коллекцию в Яндекс Музыке или выберите папку в параметрах."
         let fontSize = isPreview ? 11 : min(26, max(16, bounds.height * 0.028))
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center

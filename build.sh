@@ -18,5 +18,10 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   build
 
-codesign --force --sign - --timestamp=none "build/YandexMusic.saver"
+IDENTITY="$(security find-identity -p codesigning -v | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -1)"
+if [[ -n "$IDENTITY" ]]; then
+  codesign --force --sign "$IDENTITY" --timestamp=none "build/YandexMusic.saver"
+else
+  codesign --force --sign - --timestamp=none "build/YandexMusic.saver"
+fi
 echo "Built build/YandexMusic.saver"
