@@ -1,21 +1,39 @@
 # Обложки Яндекс Музыки
 
-Заставка для macOS в духе классической iTunes Album Artwork. Обложки альбомов стоят плиткой и закрывают весь экран. Время от времени одна плитка переворачивается, и на её месте появляется другая обложка.
+Yandex Music screensaver for macOS. Album covers from your Yandex Music favorites fill the screen as a tile grid, and every so often one tile flips to another cover. This is an unofficial project and is not affiliated with Yandex.
+
+Заставка для macOS в духе классической iTunes Album Artwork: обложки альбомов из Любимого Яндекс Музыки. Плитка закрывает весь экран, время от времени одна обложка переворачивается. Проект неофициальный и не связан с Яндексом.
 
 По умолчанию берутся обложки из «Любимого» в приложении «Яндекс Музыка»: лайкнутые треки, альбомы и исполнители. Чарты и чужие подборки не показываются. Можно указать свою папку с картинками.
 
 Заставка читает только локальные файлы. Аккаунт, сеть, cookies, ключи и токены не используются.
 
-![Так выглядит заставка: плитка обложек на весь экран](docs/screensaver.jpg)
+![Yandex Music screensaver for macOS: album covers fill the screen as a tile grid](docs/screensaver.jpg)
 
-## Что нужно
+## Скачать
+
+Готовый бандл лежит в [Releases](https://github.com/dyagilevart/macOS-music-screen-saver/releases/latest). Xcode для установки не нужен. Download `YandexMusic.saver.zip`, unzip it, and open the `.saver` file.
+
+1. Скачайте `YandexMusic.saver.zip` и распакуйте его.
+2. Откройте `YandexMusic.saver` и подтвердите установку. Либо скопируйте бандл в `~/Library/Screen Savers/`.
+3. Если macOS блокирует запуск, снимите карантин:
+
+```bash
+xattr -cr ~/Library/Screen\ Savers/YandexMusic.saver
+```
+
+4. Откройте «Любимое» в Яндекс Музыке, затем включите заставку **Обложки Яндекс Музыки**. Подробности ниже.
+
+Нужны Mac на Apple Silicon и macOS 13 или новее.
+
+## Что нужно для сборки
 
 - Mac на Apple Silicon (arm64)
 - macOS 13 или новее
 - полный Xcode.app, не только Command Line Tools
 - приложение «Яндекс Музыка» (`ru.yandex.desktop.music`), если обложки должны браться из кэша
 
-## Как поднять у себя
+## Как собрать у себя
 
 1. Склонируйте репозиторий и соберите заставку:
 
@@ -113,3 +131,7 @@ rm -rf ~/Library/Screen\ Savers/YandexMusic.saver
 - Если в кэше нет ответа со списком «Любимого», заставка остаётся пустой и не показывает чарт.
 - Анимация идёт около 30 кадров в секунду и останавливается в `stopAnimation`. У каждого экрана своя сетка плиток.
 - Сторонние `.saver` на новых macOS зависят от системного legacy-режима. Если после обновления системы заставка не запускается, пересоберите её из этого репозитория.
+
+## Лицензия
+
+MIT. См. [LICENSE](LICENSE).
