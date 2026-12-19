@@ -1,36 +1,28 @@
 import AppKit
 import ScreenSaver
 
-/// Album covers drifting through a dark space, in the spirit of the classic iTunes artwork saver.
-/// Each instance (one per display) keeps its own tiles. Decoded images are shared.
+/// A wall of album covers that fills the screen. Every so often one tile flips
+/// over and shows a different cover, in the spirit of Apple's album artwork saver.
+/// Each instance (one per display) keeps its own grid. Decoded images are shared.
 @objc(YandexMusicSaverView)
 public final class YandexMusicSaverView: ScreenSaverView {
     private struct Tile {
-        var x: CGFloat
-        var y: CGFloat
-        var z: CGFloat
-        var speed: CGFloat
-        var phase: CGFloat
         var imageIndex: Int
-        /// Pre-scaled bitmap, shadow included, matched to the screen's pixel grid.
-        var sprite: CGImage
-        var pointSide: CGFloat
-    }
-
-    private enum Space {
-        static let focalX: CGFloat = 0.46
-        static let focalY: CGFloat = 0.40
-        static let sizeFactor: CGFloat = 0.52
-        static let nearZ: CGFloat = 1.32
-        static let farZ: CGFloat = 4.35
+        var incomingIndex: Int?
+        /// 0 when idle, otherwise the flip progress from 0 to 1.
+        var flip: CGFloat = 0
     }
 
     private var images: [CoverImage] = []
     private var tiles: [Tile] = []
+    private var columns = 0
+    private var rows = 0
+    private var tileSide: CGFloat = 0
+    private var gridOrigin = CGPoint.zero
     private var didLoad = false
     private var placedSize: NSSize = .zero
     private var lastTimestamp: TimeInterval = 0
-    private var elapsed: CGFloat = 0
+    private var flipCountdown: CGFloat = 0.4
     private var sheetController: ConfigureSheetController?
 
     public override init?(frame: NSRect, isPreview: Bool) {
@@ -77,7 +69,7 @@ public final class YandexMusicSaverView: ScreenSaverView {
         tiles.removeAll()
         placedSize = .zero
         lastTimestamp = 0
-        elapsed = 0
+        flipCountdown = 0.35
         super.startAnimation()
     }
 
@@ -92,9 +84,8 @@ public final class YandexMusicSaverView: ScreenSaverView {
         if lastTimestamp == 0 { lastTimestamp = now }
         let dt = min(0.05, max(0, now - lastTimestamp))
         lastTimestamp = now
-        elapsed += CGFloat(dt)
 
-        layoutTilesIfNeeded()
+        layoutGridIfNeeded()
         step(dt: CGFloat(dt))
         needsDisplay = true
     }
@@ -106,15 +97,15 @@ public final class YandexMusicSaverView: ScreenSaverView {
         if !didLoad {
             reloadArtwork(force: false)
         }
-        layoutTilesIfNeeded()
+        layoutGridIfNeeded()
 
         guard !images.isEmpty else {
             drawEmptyState()
             return
         }
 
-        for tile in tiles {
-            draw(tile, elapsed: elapsed)
+        for index in tiles.indices {
+            draw(tile: tiles[index], at: index)
         }
     }
 
@@ -124,19 +115,18 @@ public final class YandexMusicSaverView: ScreenSaverView {
         tiles.removeAll()
         placedSize = .zero
         reloadArtwork(force: true)
-        layoutTilesIfNeeded()
+        layoutGridIfNeeded()
         needsDisplay = true
     }
 
-    private var imageLimit: Int { isPreview ? 18 : 48 }
-    private var thumbnailPixelSize: Int { isPreview ? 220 : 640 }
+    private var imageLimit: Int { isPreview ? 36 : 160 }
+    private var thumbnailPixelSize: Int { isPreview ? 220 : 480 }
 
-    private var desiredTileCount: Int {
-        if isPreview { return 11 }
-        let area = bounds.width * bounds.height
-        if area < 100 { return 18 }
-        return min(58, max(24, Int(area / 46_000)))
-    }
+    /// Roughly this many points on a side. The grid is then stretched so it covers the screen.
+    private var targetTileSide: CGFloat { isPreview ? 52 : 168 }
+
+    private var flipDuration: CGFloat { isPreview ? 0.42 : 0.58 }
+    private var maxConcurrentFlips: Int { isPreview ? 1 : 3 }
 
     private func reloadArtwork(force: Bool) {
         if didLoad && !force { return }
@@ -144,117 +134,112 @@ public final class YandexMusicSaverView: ScreenSaverView {
         didLoad = true
     }
 
-    private func layoutTilesIfNeeded() {
+    private func layoutGridIfNeeded() {
         guard !images.isEmpty, bounds.width > 2, bounds.height > 2 else { return }
-        let sizeChanged = abs(placedSize.width - bounds.width) > 48 || abs(placedSize.height - bounds.height) > 48
+        let sizeChanged = abs(placedSize.width - bounds.width) > 1 || abs(placedSize.height - bounds.height) > 1
         guard tiles.isEmpty || sizeChanged else { return }
 
-        let count = desiredTileCount
-        let aspect = bounds.width / max(bounds.height, 1)
-        let cols = max(4, Int(ceil(sqrt(Double(count) * aspect))))
-        let rows = max(3, Int(ceil(Double(count) / Double(cols))))
-        var bag = Array(images.indices).shuffled()
-        tiles = []
-        tiles.reserveCapacity(count)
-
-        var placed = 0
-        for row in 0..<rows {
-            for col in 0..<cols {
-                if placed >= count { break }
-                let z = CGFloat.random(in: Space.nearZ...Space.farZ)
-                let u = (CGFloat(col) + 0.5) / CGFloat(cols) + CGFloat.random(in: -0.07...0.07)
-                let v = (CGFloat(row) + 0.5) / CGFloat(rows) + CGFloat.random(in: -0.07...0.07)
-                let x = (min(1, max(0, u)) * 2 - 1) * horizontalLimit(z: z) * 0.88
-                let y = (min(1, max(0, v)) * 2 - 1) * verticalLimit(z: z) * 0.82
-                if bag.isEmpty { bag = Array(images.indices).shuffled() }
-                let imageIndex = bag.removeLast()
-                let minSide = min(bounds.width, bounds.height)
-                let coverSide = min(minSide * 0.46, minSide * Space.sizeFactor / z)
-                let sprite = makeSprite(from: images[imageIndex].image, coverSide: coverSide)
-                tiles.append(Tile(
-                    x: x,
-                    y: y,
-                    z: z,
-                    speed: CGFloat.random(in: 0.038...0.072),
-                    phase: CGFloat.random(in: 0...(2 * .pi)),
-                    imageIndex: imageIndex,
-                    sprite: sprite.image,
-                    pointSide: sprite.pointSide
-                ))
-                placed += 1
-            }
+        rows = max(2, Int((bounds.height / targetTileSide).rounded()))
+        tileSide = bounds.height / CGFloat(rows)
+        columns = max(2, Int(ceil(bounds.width / tileSide)))
+        // Cover the width as well: a square tile sized to the height can leave a sliver.
+        if CGFloat(columns) * tileSide < bounds.width {
+            columns += 1
         }
-        tiles.sort { $0.z > $1.z }
+        let gridWidth = CGFloat(columns) * tileSide
+        let gridHeight = CGFloat(rows) * tileSide
+        gridOrigin = CGPoint(
+            x: (bounds.width - gridWidth) / 2,
+            y: (bounds.height - gridHeight) / 2
+        )
+
+        var bag = shuffledImageIndices()
+        tiles = (0..<(columns * rows)).map { _ in
+            if bag.isEmpty { bag = shuffledImageIndices() }
+            return Tile(imageIndex: bag.removeLast())
+        }
         placedSize = bounds.size
+        flipCountdown = 0.25
     }
 
     private func step(dt: CGFloat) {
-        guard dt > 0 else { return }
-        for index in tiles.indices {
-            tiles[index].x -= tiles[index].speed * dt
-            let limit = horizontalLimit(z: tiles[index].z)
-            if tiles[index].x < -limit {
-                tiles[index].x = limit
-            } else if tiles[index].x > limit {
-                tiles[index].x = -limit
+        guard dt > 0, !tiles.isEmpty else { return }
+
+        for index in tiles.indices where tiles[index].flip > 0 {
+            tiles[index].flip += dt / flipDuration
+            if tiles[index].flip >= 1 {
+                if let incoming = tiles[index].incomingIndex {
+                    tiles[index].imageIndex = incoming
+                }
+                tiles[index].incomingIndex = nil
+                tiles[index].flip = 0
             }
+        }
+
+        guard images.count > 1 else { return }
+        flipCountdown -= dt
+        let flipping = tiles.reduce(0) { $0 + ($1.flip > 0 ? 1 : 0) }
+        if flipCountdown <= 0, flipping < maxConcurrentFlips {
+            startFlip()
+            flipCountdown = CGFloat.random(in: isPreview ? 0.55...1.1 : 0.35...0.85)
         }
     }
 
-    private func draw(_ tile: Tile, elapsed: CGFloat) {
+    private func startFlip() {
+        let idle = tiles.indices.filter { tiles[$0].flip == 0 }
+        guard let tileIndex = idle.randomElement() else { return }
+        let visible = Set(tiles.map(\.imageIndex))
+        let unused = images.indices.filter { !visible.contains($0) }
+        let pool = unused.isEmpty ? images.indices.filter { $0 != tiles[tileIndex].imageIndex } : unused
+        guard let next = pool.randomElement() else { return }
+        tiles[tileIndex].incomingIndex = next
+        tiles[tileIndex].flip = 0.001
+    }
+
+    private func draw(tile: Tile, at index: Int) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        let side = tile.pointSide
-        guard side >= 18 else { return }
+        let column = index % columns
+        let row = index / columns
+        let gap: CGFloat = isPreview ? 1 : 2
+        let rect = CGRect(
+            x: gridOrigin.x + CGFloat(column) * tileSide + gap / 2,
+            y: gridOrigin.y + CGFloat(row) * tileSide + gap / 2,
+            width: tileSide - gap,
+            height: tileSide - gap
+        )
+        guard rect.width > 2, rect.height > 2 else { return }
 
-        let bob = sin(elapsed * 0.32 + tile.phase) * side * 0.03
-        let centerX = bounds.midX + (tile.x / tile.z) * bounds.width * Space.focalX
-        let centerY = bounds.midY + (tile.y / tile.z) * bounds.height * Space.focalY + bob
-        let rect = CGRect(x: centerX - side / 2, y: centerY - side / 2, width: side, height: side)
+        let imageIndex: Int
+        var scaleX: CGFloat = 1
+        if tile.flip > 0, let incoming = tile.incomingIndex {
+            let showingIncoming = tile.flip >= 0.5
+            imageIndex = showingIncoming ? incoming : tile.imageIndex
+            let local = showingIncoming ? (tile.flip - 0.5) * 2 : tile.flip * 2
+            scaleX = max(0.02, showingIncoming ? local : 1 - local)
+        } else {
+            imageIndex = tile.imageIndex
+        }
+        guard images.indices.contains(imageIndex) else { return }
 
-        let edge = abs(tile.x) / max(horizontalLimit(z: tile.z), 0.001)
-        let edgeFade: CGFloat = edge > 0.82 ? max(0, 1 - (edge - 0.82) / 0.22) : 1
-        let depth = (tile.z - Space.nearZ) / (Space.farZ - Space.nearZ)
-        let alpha = (1 - depth * 0.34) * edgeFade
-        guard alpha > 0.04 else { return }
-
+        let width = rect.width * scaleX
+        let drawRect = CGRect(
+            x: rect.midX - width / 2,
+            y: rect.minY,
+            width: width,
+            height: rect.height
+        )
         ctx.saveGState()
-        ctx.setAlpha(alpha)
-        ctx.interpolationQuality = .none
-        ctx.draw(tile.sprite, in: rect)
+        ctx.interpolationQuality = .medium
+        ctx.draw(images[imageIndex].image, in: drawRect)
+        if scaleX < 0.98 {
+            ctx.setFillColor(NSColor.black.withAlphaComponent((1 - scaleX) * 0.45).cgColor)
+            ctx.fill(drawRect)
+        }
         ctx.restoreGState()
     }
 
-    /// Rasterizes one cover at its on-screen pixel size, including the drop shadow.
-    private func makeSprite(from image: CGImage, coverSide: CGFloat) -> (image: CGImage, pointSide: CGFloat) {
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        let coverPixels = max(24, Int((coverSide * scale).rounded()))
-        let pad = max(6, coverPixels / 14)
-        let pixels = coverPixels + pad * 2
-        guard let context = CGContext(
-            data: nil,
-            width: pixels,
-            height: pixels,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            return (image, coverSide)
-        }
-        context.interpolationQuality = .medium
-        let cover = CGRect(x: pad, y: pad, width: coverPixels, height: coverPixels)
-        context.setShadow(
-            offset: CGSize(width: CGFloat(pad) * 0.34, height: -CGFloat(pad) * 0.46),
-            blur: CGFloat(pad) * 0.85,
-            color: NSColor.black.withAlphaComponent(0.78).cgColor
-        )
-        context.draw(image, in: cover)
-        context.setShadow(offset: .zero, blur: 0, color: nil)
-        context.setStrokeColor(NSColor.white.withAlphaComponent(0.2).cgColor)
-        context.setLineWidth(max(1, CGFloat(coverPixels) / 220))
-        context.stroke(cover.insetBy(dx: 1, dy: 1))
-        let sprite = context.makeImage() ?? image
-        return (sprite, CGFloat(pixels) / scale)
+    private func shuffledImageIndices() -> [Int] {
+        Array(images.indices).shuffled()
     }
 
     private func drawEmptyState() {
@@ -281,13 +266,5 @@ public final class YandexMusicSaverView: ScreenSaverView {
             height: measured.height
         )
         attributed.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading])
-    }
-
-    private func horizontalLimit(z: CGFloat) -> CGFloat {
-        z * (0.62 / Space.focalX)
-    }
-
-    private func verticalLimit(z: CGFloat) -> CGFloat {
-        z * (0.58 / Space.focalY)
     }
 }
